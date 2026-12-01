@@ -328,16 +328,43 @@ document.getElementById("accountButton").addEventListener("click", () => {
   } else openLogin();
 });
 
-document
-  .getElementById("adminButton")
-  .addEventListener("click", () =>
-    document.getElementById("adminModal").classList.add("open"),
-  );
+const openAdminModal = () => {
+  const modal = document.getElementById("adminModal");
+  const authenticated =
+    sessionStorage.getItem("phonehub-admin-auth") === "true";
+  document.getElementById("adminLogin").hidden = authenticated;
+  document.getElementById("adminDashboard").hidden = !authenticated;
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  if (authenticated) renderAdmin();
+};
+const closeAdminModal = () => {
+  const modal = document.getElementById("adminModal");
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+};
+
+function openHiddenAdminAccess() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("admin") || window.location.hash.toLowerCase() === "#admin") {
+    openAdminModal();
+  }
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === "a") {
+    e.preventDefault();
+    openAdminModal();
+  }
+});
+
+window.addEventListener("hashchange", openHiddenAdminAccess);
 
 document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
   if (data.username === "admin" && data.password === "admin123") {
+    sessionStorage.setItem("phonehub-admin-auth", "true");
     document.getElementById("adminLogin").hidden = true;
     document.getElementById("adminDashboard").hidden = false;
     renderAdmin();
@@ -345,14 +372,17 @@ document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
 });
 document
   .getElementById("closeAdmin")
-  .addEventListener("click", () =>
-    document.getElementById("adminModal").classList.remove("open"),
-  );
+  .addEventListener("click", closeAdminModal);
+
+document.getElementById("adminModal").addEventListener("click", (e) => {
+  if (e.target === document.getElementById("adminModal")) closeAdminModal();
+});
 
 document.getElementById("logoutAdmin").addEventListener("click", () => {
+  sessionStorage.removeItem("phonehub-admin-auth");
   document.getElementById("adminLogin").hidden = false;
   document.getElementById("adminDashboard").hidden = true;
-  document.getElementById("adminModal").classList.remove("open");
+  closeAdminModal();
 });
 
 function renderAdmin() {
@@ -401,9 +431,9 @@ document.getElementById("searchToggle").addEventListener("click", () => {
     else toast("No matching phone found");
   }
 });
-document.getElementById("year").textContent = new Date().getFullYear();
 if (currentUser) ensureWallet(currentUser);
 updateAccountUi();
 renderProducts();
 renderCart();
 renderAdmin();
+openHiddenAdminAccess();

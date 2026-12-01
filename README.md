@@ -43,6 +43,7 @@ PHONEHUB/
 - This front-end is a demonstration. It does not move real money or contact a real courier.
 - The listed phone prices and specifications are sample data.
 - Wallet, accounts, orders and admin information are stored in browser localStorage.
+- Admin access is hidden from the public header. Open `index.html#admin`, use `?admin=1`, or press `Ctrl+Alt+A` to open the admin login.
 - Admin access in this demonstration uses username `admin` and password `admin123`. Change this or replace it with secure authentication before production use.
 - For a production launch, add server-side authentication, encrypted database storage, inventory management, HTTPS and an approved payment and courier integration.
 
