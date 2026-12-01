@@ -37,7 +37,7 @@ PHONEHUB/
 - Two-day delivery confirmation
 - Administrator login and order dashboard
 - Browser localStorage persistence
-- Orders and activity are shared across browsers through `/api/store.js` and Vercel KV/Upstash Redis.
+- Orders and activity are shared across browsers through `/api/store.js` and Neon PostgreSQL.
 
 ## Important notes
 
@@ -49,8 +49,9 @@ PHONEHUB/
 - Admin access is hidden from the public header. Open `index.html#admin`, use `?admin=1`, or press `Ctrl+Alt+A` to open the admin login.
 - Admin access in this demonstration uses username `admin` and password `admin123`. Change this or replace it with secure authentication before production use.
 - For a production launch, add server-side authentication, encrypted database storage, inventory management, HTTPS and an approved payment and courier integration.
-- In Vercel, add `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) as environment variables.
-- Redeploy after configuring shared storage.
+- Orders, accounts and activity are cached in browser localStorage and synchronized to Neon PostgreSQL for cross-browser visibility.
+- Neon adds `DATABASE_URL` and other PostgreSQL variables to Vercel automatically.
+- Redeploy after connecting Neon.
 
 ## Product description
 

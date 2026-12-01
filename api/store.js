@@ -1,72 +1,137 @@
+import { neon } from "@neondatabase/serverless";
+
 export default async function handler(request, response) {
   response.setHeader("Content-Type", "application/json");
   response.setHeader("Cache-Control", "no-store");
 
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token =
-    process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const connectionString =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL;
 
-  if (!url || !token) {
+  if (!connectionString) {
     return response.status(503).json({
-      error:
-        "Shared storage is not configured. Add KV_REST_API_URL and KV_REST_API_TOKEN in Vercel environment variables.",
+      error: "Neon database is not configured.",
     });
   }
 
-  const redis = async (command, ...args) => {
-    const encoded = args
-      .map((value) => encodeURIComponent(String(value)))
-      .join("/");
-    const endpoint = encoded
-      ? `${url}/${command}/${encoded}`
-      : `${url}/${command}`;
-    const result = await fetch(endpoint, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!result.ok) throw new Error(`Storage request failed: ${result.status}`);
-    const body = await result.json();
-    if (body.error) throw new Error(body.error);
-    return body.result;
-  };
-
-  const key = "phonehub:shared:v1";
+  const sql = neon(connectionString);
 
   try {
+    await sql`CREATE TABLE IF NOT EXISTS phonehub_users (
+      email text PRIMARY KEY,
+      name text NOT NULL,
+      phone text DEFAULT '',
+      wallet_balance numeric NOT NULL DEFAULT 10000000,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )`;
+
+    await sql`CREATE TABLE IF NOT EXISTS phonehub_orders (
+      reference text PRIMARY KEY,
+      customer jsonb NOT NULL,
+      items jsonb NOT NULL,
+      total numeric NOT NULL,
+      subtotal numeric NOT NULL,
+      discount numeric NOT NULL DEFAULT 0,
+      bulk_offer text,
+      created_at timestamptz NOT NULL,
+      delivery_date timestamptz NOT NULL,
+      status text NOT NULL,
+      payment text NOT NULL,
+      payment_status text NOT NULL
+    )`;
+
+    await sql`CREATE TABLE IF NOT EXISTS phonehub_activities (
+      id bigserial PRIMARY KEY,
+      action text NOT NULL,
+      details text DEFAULT '',
+      created_at timestamptz NOT NULL
+    )`;
+
     if (request.method === "GET") {
-      const raw = await redis("get", key);
-      let state = { users: [], orders: [], activities: [] };
-      if (raw) state = JSON.parse(raw);
-      return response.status(200).json(state);
+      const [users, orders, activities] = await Promise.all([
+        sql`SELECT email, name, phone,
+            wallet_balance::float AS "walletBalance",
+            updated_at AS "updatedAt"
+            FROM phonehub_users
+            ORDER BY updated_at DESC`,
+        sql`SELECT reference,
+            customer,
+            items,
+            total::float AS total,
+            subtotal::float AS subtotal,
+            discount::float AS discount,
+            bulk_offer AS "bulkOffer",
+            created_at AS "createdAt",
+            delivery_date AS "deliveryDate",
+            status,
+            payment,
+            payment_status AS "paymentStatus"
+            FROM phonehub_orders
+            ORDER BY created_at DESC`,
+        sql`SELECT action, details, created_at AS "createdAt"
+            FROM phonehub_activities
+            ORDER BY created_at DESC
+            LIMIT 200`,
+      ]);
+
+      return response.status(200).json({ users, orders, activities });
     }
 
     if (request.method === "POST") {
       const { action, payload } = request.body || {};
-      const raw = await redis("get", key);
-      const state = raw
-        ? JSON.parse(raw)
-        : { users: [], orders: [], activities: [] };
 
-      if (action === "replace") {
-        await redis("set", key, JSON.stringify(payload));
-        return response.status(200).json(payload);
-      }
-
-      if (action === "order") {
-        state.orders = [...(state.orders || []), payload].slice(-500);
-      } else if (action === "user") {
-        const users = state.users || [];
-        const index = users.findIndex((user) => user.email === payload.email);
-        if (index >= 0) users[index] = { ...users[index], ...payload };
-        else users.push(payload);
-        state.users = users;
+      if (action === "user") {
+        await sql`INSERT INTO phonehub_users
+          (email, name, phone, wallet_balance)
+          VALUES (
+            ${payload.email},
+            ${payload.name || payload.email.split("@")[0]},
+            ${payload.phone || ""},
+            ${payload.walletBalance ?? 10000000}
+          )
+          ON CONFLICT (email) DO UPDATE SET
+            name = EXCLUDED.name,
+            phone = EXCLUDED.phone,
+            wallet_balance = EXCLUDED.wallet_balance,
+            updated_at = now()`;
+      } else if (action === "order") {
+        await sql`INSERT INTO phonehub_orders
+          (reference, customer, items, total, subtotal, discount,
+           bulk_offer, created_at, delivery_date, status, payment, payment_status)
+          VALUES (
+            ${payload.reference},
+            ${JSON.stringify(payload.customer)}::jsonb,
+            ${JSON.stringify(payload.items)}::jsonb,
+            ${payload.total},
+            ${payload.subtotal},
+            ${payload.discount || 0},
+            ${payload.bulkOffer},
+            ${payload.createdAt},
+            ${payload.deliveryDate},
+            ${payload.status},
+            ${payload.payment},
+            ${payload.paymentStatus}
+          )
+          ON CONFLICT (reference) DO NOTHING`;
       } else if (action === "activity") {
-        state.activities = [...(state.activities || []), payload].slice(-200);
+        await sql`INSERT INTO phonehub_activities (action, details, created_at)
+          VALUES (
+            ${payload.action},
+            ${payload.details || ""},
+            ${payload.createdAt}
+          )`;
+        await sql`DELETE FROM phonehub_activities
+          WHERE id NOT IN (
+            SELECT id FROM phonehub_activities
+            ORDER BY created_at DESC
+            LIMIT 200
+          )`;
       } else {
         return response.status(400).json({ error: "Unknown storage action" });
       }
 
-      await redis("set", key, JSON.stringify(state));
-      return response.status(200).json(state);
+      return response.status(200).json({ success: true });
     }
 
     return response.status(405).json({ error: "Method not allowed" });

@@ -515,19 +515,8 @@ async function saveSharedAction(action, payload) {
       body: JSON.stringify({ action, payload }),
     });
     if (!response.ok) return false;
-    const state = await response.json();
-    sharedState = {
-      users: Array.isArray(state.users) ? state.users : [],
-      orders: Array.isArray(state.orders) ? state.orders : [],
-      activities: Array.isArray(state.activities) ? state.activities : [],
-    };
-    localStorage.setItem("phonehub-users", JSON.stringify(sharedState.users));
-    localStorage.setItem("phonehub-orders", JSON.stringify(sharedState.orders));
-    localStorage.setItem(
-      "phonehub-activities",
-      JSON.stringify(sharedState.activities),
-    );
-    renderAdmin();
+    await response.json();
+    await loadSharedState();
     return true;
   } catch (_error) {
     return false;
