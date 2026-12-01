@@ -65,6 +65,12 @@ PHONEHUB will market through WhatsApp groups, Instagram, TikTok, Google search a
 
 PHONEHUB's main advantage is not only low prices. It is the combination of transparent information, convenience, local relevance and trust-building customer support.
 
+## Social links
+
+- Instagram: https://www.instagram.com/ashabaaugustus
+- TikTok: https://www.tiktok.com/search?q=PAPA%20Augustus%20Ashaba&type=user
+- X: https://x.com/AshabaAugu90129
+
 ## Deploy to Vercel
 
 1. Push this project to GitHub or GitLab.
