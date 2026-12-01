@@ -14,6 +14,8 @@ const getUsers = () =>
   JSON.parse(localStorage.getItem("phonehub-users") || "[]");
 const getOrders = () =>
   JSON.parse(localStorage.getItem("phonehub-orders") || "[]");
+const getActivities = () =>
+  JSON.parse(localStorage.getItem("phonehub-activities") || "[]");
 
 const getCartQuantity = () => cart.reduce((sum, item) => sum + item.qty, 0);
 const getCartSubtotal = () =>
@@ -106,6 +108,11 @@ function addToCart(id, qty = 1) {
   const found = cart.find((x) => x.id === id);
   if (found) found.qty = Math.min(99, found.qty + qty);
   else cart.push({ id, qty });
+  const product = products.find((p) => p.id === id);
+  logActivity(
+    "Cart update",
+    `${qty} × ${product?.name || "Unknown phone"} added to cart`,
+  );
   saveCart();
   toast("Added to your cart");
 }
@@ -286,6 +293,10 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
   const orders = getOrders();
   orders.push(order);
   localStorage.setItem("phonehub-orders", JSON.stringify(orders));
+  logActivity(
+    "Payment completed",
+    `${order.reference}: ${order.customer.name} paid ${money(order.total)}`,
+  );
   cart = [];
   saveCart();
   e.target.reset();
@@ -298,14 +309,23 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
 document.getElementById("loginForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
+  const email = data.email.trim().toLowerCase();
+
+  if (email === "admin@phonehub.com" && data.password === "admin123") {
+    sessionStorage.setItem("phonehub-admin-auth", "true");
+    closeLogin();
+    e.target.reset();
+    openAdminModal();
+    logActivity("Admin login", "Administrator opened the dashboard");
+    return;
+  }
+
   const users = getUsers();
-  let user = users.find(
-    (u) => u.email.toLowerCase() === data.email.toLowerCase(),
-  );
+  let user = users.find((u) => u.email.toLowerCase() === email);
   if (!user) {
     user = {
-      name: data.name || data.email.split("@")[0],
-      email: data.email,
+      name: data.name || email.split("@")[0],
+      email,
       phone: "",
       walletBalance: 10000000,
     };
@@ -313,6 +333,7 @@ document.getElementById("loginForm").addEventListener("submit", (e) => {
   currentUser = ensureWallet(user);
   updateAccountUi();
   closeLogin();
+  logActivity("User login", `${user.name} (${user.email}) logged in`);
   e.target.reset();
   toast("Login successful. Your virtual wallet is ready");
 });
@@ -320,6 +341,10 @@ document.getElementById("closeLogin").addEventListener("click", closeLogin);
 document.getElementById("accountButton").addEventListener("click", () => {
   if (currentUser) {
     if (confirm("Log out of this account?")) {
+      logActivity(
+        "User logout",
+        `${currentUser.name} (${currentUser.email}) logged out`,
+      );
       currentUser = null;
       localStorage.removeItem("phonehub-current-user");
       updateAccountUi();
@@ -407,23 +432,37 @@ function renderAdmin() {
         )
         .join("")
     : '<tr><td colspan="6">No orders yet.</td></tr>';
+
+  const activities = getActivities();
+  document.getElementById("adminActivityBody").innerHTML = activities.length
+    ? activities
+        .slice()
+        .reverse()
+        .map(
+          (activity) =>
+            `<tr><td>${new Date(activity.createdAt).toLocaleString("en-UG")}</td><td>${activity.action}</td><td>${activity.details}</td></tr>`,
+        )
+        .join("")
+    : '<tr><td colspan="3">No website activity yet.</td></tr>';
 }
 
-document
-  .getElementById("menuToggle")
-  .addEventListener("click", () =>
-    document.querySelector(".main-nav").classList.toggle("open"),
+const logActivity = (action, details = "") => {
+  const activities = getActivities();
+  activities.push({
+    action,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+  localStorage.setItem(
+    "phonehub-activities",
+    JSON.stringify(activities.slice(-200)),
   );
-document
-  .querySelectorAll(".main-nav a")
-  .forEach((a) =>
-    a.addEventListener("click", () =>
-      document.querySelector(".main-nav").classList.remove("open"),
-    ),
-  );
+};
+
 document.getElementById("searchToggle").addEventListener("click", () => {
   const q = prompt("Search by phone brand or model:");
   if (q) {
+    logActivity("Website search", `Searched for "${q}"`);
     const found = products.find((p) =>
       (p.brand + " " + p.name).toLowerCase().includes(q.toLowerCase()),
     );
@@ -431,9 +470,3 @@ document.getElementById("searchToggle").addEventListener("click", () => {
     else toast("No matching phone found");
   }
 });
-if (currentUser) ensureWallet(currentUser);
-updateAccountUi();
-renderProducts();
-renderCart();
-renderAdmin();
-openHiddenAdminAccess();
