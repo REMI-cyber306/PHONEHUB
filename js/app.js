@@ -9,12 +9,21 @@ let currentUser = JSON.parse(
   localStorage.getItem("phonehub-current-user") || "null",
 );
 
+let sharedState = {
+  users: JSON.parse(localStorage.getItem("phonehub-users") || "[]"),
+  orders: JSON.parse(localStorage.getItem("phonehub-orders") || "[]"),
+  activities: JSON.parse(localStorage.getItem("phonehub-activities") || "[]"),
+};
+
 const money = (n) => "UGX " + Number(n).toLocaleString("en-US");
 const getUsers = () =>
+  sharedState.users ||
   JSON.parse(localStorage.getItem("phonehub-users") || "[]");
 const getOrders = () =>
+  sharedState.orders ||
   JSON.parse(localStorage.getItem("phonehub-orders") || "[]");
 const getActivities = () =>
+  sharedState.activities ||
   JSON.parse(localStorage.getItem("phonehub-activities") || "[]");
 
 const getCartQuantity = () => cart.reduce((sum, item) => sum + item.qty, 0);
@@ -171,8 +180,10 @@ function ensureWallet(user) {
   const i = users.findIndex((u) => u.email === user.email);
   if (i >= 0) users[i] = { ...users[i], ...user };
   else users.push(user);
+  sharedState.users = users;
   localStorage.setItem("phonehub-users", JSON.stringify(users));
   localStorage.setItem("phonehub-current-user", JSON.stringify(user));
+  saveSharedAction("user", user);
   return user;
 }
 function updateAccountUi() {
@@ -292,11 +303,9 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
   };
   const orders = getOrders();
   orders.push(order);
+  sharedState.orders = orders;
   localStorage.setItem("phonehub-orders", JSON.stringify(orders));
-  logActivity(
-    "Payment completed",
-    `${order.reference}: ${order.customer.name} paid ${money(order.total)}`,
-  );
+  saveSharedAction("order", order);
   cart = [];
   saveCart();
   e.target.reset();
@@ -447,16 +456,19 @@ function renderAdmin() {
 }
 
 const logActivity = (action, details = "") => {
-  const activities = getActivities();
-  activities.push({
+  const activity = {
     action,
     details,
     createdAt: new Date().toISOString(),
-  });
+  };
+  const activities = getActivities();
+  activities.push(activity);
+  sharedState.activities = activities.slice(-200);
   localStorage.setItem(
     "phonehub-activities",
-    JSON.stringify(activities.slice(-200)),
+    JSON.stringify(sharedState.activities),
   );
+  saveSharedAction("activity", activity);
 };
 
 document.getElementById("searchToggle").addEventListener("click", () => {
@@ -470,3 +482,58 @@ document.getElementById("searchToggle").addEventListener("click", () => {
     else toast("No matching phone found");
   }
 });
+
+async function loadSharedState() {
+  try {
+    const response = await fetch("/api/store", { cache: "no-store" });
+    if (!response.ok) return false;
+    const state = await response.json();
+    if (!state || typeof state !== "object") return false;
+    sharedState = {
+      users: Array.isArray(state.users) ? state.users : [],
+      orders: Array.isArray(state.orders) ? state.orders : [],
+      activities: Array.isArray(state.activities) ? state.activities : [],
+    };
+    localStorage.setItem("phonehub-users", JSON.stringify(sharedState.users));
+    localStorage.setItem("phonehub-orders", JSON.stringify(sharedState.orders));
+    localStorage.setItem(
+      "phonehub-activities",
+      JSON.stringify(sharedState.activities),
+    );
+    renderAdmin();
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
+async function saveSharedAction(action, payload) {
+  try {
+    const response = await fetch("/api/store", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, payload }),
+    });
+    if (!response.ok) return false;
+    const state = await response.json();
+    sharedState = {
+      users: Array.isArray(state.users) ? state.users : [],
+      orders: Array.isArray(state.orders) ? state.orders : [],
+      activities: Array.isArray(state.activities) ? state.activities : [],
+    };
+    localStorage.setItem("phonehub-users", JSON.stringify(sharedState.users));
+    localStorage.setItem("phonehub-orders", JSON.stringify(sharedState.orders));
+    localStorage.setItem(
+      "phonehub-activities",
+      JSON.stringify(sharedState.activities),
+    );
+    renderAdmin();
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
+loadSharedState();
+setInterval(loadSharedState, 15000);
+openHiddenAdminAccess();
