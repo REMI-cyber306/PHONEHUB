@@ -15,8 +15,21 @@ const getUsers = () =>
 const getOrders = () =>
   JSON.parse(localStorage.getItem("phonehub-orders") || "[]");
 
+const getCartQuantity = () => cart.reduce((sum, item) => sum + item.qty, 0);
+const getCartSubtotal = () =>
+  cart.reduce(
+    (sum, item) =>
+      sum + products.find((p) => p.id === item.id).price * item.qty,
+    0,
+  );
+const getBulkDiscount = () =>
+  getCartQuantity() >= 13 ? getCartSubtotal() * 0.1 : 0;
+const getCartTotal = () => getCartSubtotal() - getBulkDiscount();
+
 const phoneMarkup = (p, extra = "") =>
-  `<div class="phone-model ${extra}"><div class="phone-back" style="background:${p.color}"><div class="camera-island"><i></i><i></i><i></i><b></b></div><span class="phone-logo">PH</span></div><div class="phone-front"><div class="screen-wallpaper ${p.wallpaper}"></div><div class="dynamic-island"></div><div class="screen-time">9:41</div></div><div class="phone-side"></div></div>`;
+  p.image
+    ? `<div class="real-phone ${extra}"><img src="${p.image}" alt="${p.brand} ${p.name}" loading="lazy"><span class="real-phone-finish">${p.finish}</span></div>`
+    : `<div class="phone-model ${extra}"><div class="phone-back" style="background:${p.color}"><div class="camera-island"><i></i><i></i><i></i><b></b></div><span class="phone-logo">PH</span></div><div class="phone-front"><div class="screen-wallpaper ${p.wallpaper}"></div><div class="dynamic-island"></div><div class="screen-time">9:41</div></div><div class="phone-side"></div></div>`;
 
 function renderProducts() {
   let list = products.filter(
@@ -116,12 +129,19 @@ function renderCart() {
       saveCart();
     }),
   );
-  document.getElementById("cartSubtotal").textContent = money(
-    cart.reduce(
-      (s, x) => s + products.find((p) => p.id === x.id).price * x.qty,
-      0,
-    ),
-  );
+  const subtotal = getCartSubtotal();
+  const discount = getBulkDiscount();
+  const quantity = getCartQuantity();
+  document.getElementById("cartSubtotal").textContent = money(subtotal);
+  const bulkNotice = document.getElementById("cartBulkOffer");
+  if (bulkNotice) {
+    bulkNotice.hidden = quantity < 13;
+    bulkNotice.textContent =
+      quantity >= 13
+        ? `Bulk offer: 10% discount saved ${money(discount)}. Free delivery and accessory bundle included.`
+        : "Order 13 or more phones to receive 10% off, free delivery and an accessory bundle.";
+  }
+  document.getElementById("cartTotal").textContent = money(subtotal - discount);
 }
 function toast(message) {
   const t = document.getElementById("toast");
@@ -210,14 +230,21 @@ checkoutModal.addEventListener("click", (e) => {
 });
 
 function renderCheckout() {
-  const total = cart.reduce(
-    (s, x) => s + products.find((p) => p.id === x.id).price * x.qty,
-    0,
-  );
+  const discount = getBulkDiscount();
+  const subtotal = getCartSubtotal();
+  const total = getCartTotal();
   document.getElementById("walletAmount").textContent = money(
     currentUser.walletBalance,
   );
   document.getElementById("checkoutTotal").textContent = money(total);
+  const bulkOffer = document.getElementById("checkoutBulkOffer");
+  if (bulkOffer) {
+    bulkOffer.hidden = discount === 0;
+    bulkOffer.textContent =
+      discount > 0
+        ? `Bulk offer applied: 10% discount, ${money(discount)} saved. Free delivery and an accessory bundle are included.`
+        : "";
+  }
   document.getElementById("checkoutName").value = currentUser.name || "";
   document.getElementById("checkoutPhone").value = currentUser.phone || "";
 }
@@ -225,10 +252,9 @@ function renderCheckout() {
 document.getElementById("checkoutForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
-  const total = cart.reduce(
-    (s, x) => s + products.find((p) => p.id === x.id).price * x.qty,
-    0,
-  );
+  const subtotal = getCartSubtotal();
+  const discount = getBulkDiscount();
+  const total = getCartTotal();
   if (total > currentUser.walletBalance) {
     toast("Insufficient virtual wallet balance");
     return;
@@ -248,6 +274,9 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
     },
     items: cart.map((i) => ({ ...i })),
     total,
+    subtotal,
+    discount,
+    bulkOffer: discount > 0 ? "10% bulk discount and accessory bundle" : null,
     createdAt: new Date().toISOString(),
     deliveryDate: deliveryDate.toISOString(),
     status: "Confirmed",

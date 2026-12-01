@@ -28,6 +28,8 @@ const products = [
       "IP68 water resistance",
     ],
     wallpaper: "wallpaper-purple",
+    image:
+      "https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-s24-ultra-1.jpg",
   },
   {
     id: 2,
@@ -56,6 +58,7 @@ const products = [
       "USB-C",
     ],
     wallpaper: "wallpaper-blue",
+    image: "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-15-pro-1.jpg",
   },
   {
     id: 3,
@@ -84,6 +87,7 @@ const products = [
       "IP68 water resistance",
     ],
     wallpaper: "wallpaper-blue",
+    image: "https://fdn2.gsmarena.com/vv/pics/google/google-pixel-8-pro-1.jpg",
   },
   {
     id: 4,
@@ -112,6 +116,8 @@ const products = [
       "Large 5,000 mAh battery",
     ],
     wallpaper: "wallpaper-purple",
+    image:
+      "https://fdn2.gsmarena.com/vv/pics/xiaomi/xiaomi-redmi-note-13-pro-4g-1.jpg",
   },
   {
     id: 5,
@@ -140,6 +146,7 @@ const products = [
       "Metal frame",
     ],
     wallpaper: "wallpaper-blue",
+    image: "https://fdn2.gsmarena.com/vv/pics/samsung/samsung-galaxy-a55-1.jpg",
   },
   {
     id: 6,
@@ -168,5 +175,6 @@ const products = [
       "MagSafe",
     ],
     wallpaper: "wallpaper-purple",
+    image: "https://fdn2.gsmarena.com/vv/pics/apple/apple-iphone-13-01.jpg",
   },
 ];

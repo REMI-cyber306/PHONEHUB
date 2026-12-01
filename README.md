@@ -65,6 +65,22 @@ PHONEHUB will market through WhatsApp groups, Instagram, TikTok, Google search a
 
 PHONEHUB's main advantage is not only low prices. It is the combination of transparent information, convenience, local relevance and trust-building customer support.
 
+## Jumia Uganda market reference
+
+The catalogue uses realistic smartphone photographs and UGX pricing as a local e-commerce market reference: https://www.jumia.ug/mobile-phones/
+
+PHONEHUB remains competitive by offering clear specifications, transparent UGX totals, fast two-day delivery estimates, a single comparison experience and bulk purchasing benefits.
+
+## Bulk buyer special offer
+
+A customer who adds 13 or more phones receives:
+
+- 10 percent discount on the order subtotal
+- Free virtual delivery
+- A special accessory bundle
+
+The offer is calculated automatically in the cart and checkout. Product stock, exact variants and final market prices should be verified with suppliers before a production launch.
+
 ## Social links
 
 - Instagram: https://www.instagram.com/ashabaaugustus
