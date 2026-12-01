@@ -13,6 +13,7 @@ let sharedState = {
   users: JSON.parse(localStorage.getItem("phonehub-users") || "[]"),
   orders: JSON.parse(localStorage.getItem("phonehub-orders") || "[]"),
   activities: JSON.parse(localStorage.getItem("phonehub-activities") || "[]"),
+  notifications: JSON.parse(localStorage.getItem("phonehub-notifications") || "[]"),
 };
 
 const money = (n) => "UGX " + Number(n).toLocaleString("en-US");
@@ -26,11 +27,16 @@ const getActivities = () =>
   sharedState.activities ||
   JSON.parse(localStorage.getItem("phonehub-activities") || "[]");
 
+const isChristmasMonth = () => new Date().getMonth() === 11;
+const christmasPrice = (price) =>
+  isChristmasMonth() ? Math.round(Number(price) * 0.85) : Number(price);
+
 const getCartQuantity = () => cart.reduce((sum, item) => sum + item.qty, 0);
 const getCartSubtotal = () =>
   cart.reduce(
     (sum, item) =>
-      sum + products.find((p) => p.id === item.id).price * item.qty,
+      sum +
+      christmasPrice(products.find((p) => p.id === item.id).price) * item.qty,
     0,
   );
 const getBulkDiscount = () =>
@@ -50,13 +56,15 @@ function renderProducts() {
   if (sort === "low") list.sort((a, b) => a.price - b.price);
   if (sort === "high") list.sort((a, b) => b.price - a.price);
   grid.innerHTML = list
-    .map(
-      (
-        p,
-      ) => `<article class="product-card" data-id="${p.id}" tabindex="0" aria-label="View ${p.name}">
+    .map((p) => {
+      const price = christmasPrice(p.price);
+      const holidayLabel = isChristmasMonth()
+        ? `<small style="color:#c13b32">Christmas: 15% off</small>`
+        : "";
+      return `<article class="product-card" data-id="${p.id}" tabindex="0" aria-label="View ${p.name}">
     <div class="product-art"><span class="product-tag">${p.tag}</span>${phoneMarkup(p)}</div>
-    <div class="product-info"><span class="product-brand">${p.brand}</span><h3>${p.name}</h3><p class="product-short">${p.finish} | ${p.ram} RAM | ${p.storage}</p><div class="product-bottom"><strong class="product-price">${money(p.price)}</strong><span class="view-product">View details</span></div></div></article>`,
-    )
+    <div class="product-info"><span class="product-brand">${p.brand}</span><h3>${p.name}</h3><p class="product-short">${p.finish} | ${p.ram} RAM | ${p.storage}</p><div class="product-bottom"><strong class="product-price">${money(price)}</strong><span class="view-product">View details</span></div>${holidayLabel}</div></article>`;
+    })
     .join("");
   grid.querySelectorAll(".product-card").forEach((card) => {
     card.addEventListener("click", () => openProduct(Number(card.dataset.id)));
@@ -69,7 +77,7 @@ function renderProducts() {
 function openProduct(id) {
   const p = products.find((x) => x.id === id);
   if (!p) return;
-  productDetail.innerHTML = `<div class="detail-layout"><div><div class="detail-stage">${phoneMarkup(p, "detail-phone")}</div><p class="detail-controls">3D VIEW | Tap pause to inspect.</p><div style="text-align:center"><button class="filter-tab" id="pauseSpin">Pause rotation</button></div></div><div class="detail-copy"><span class="product-brand">${p.brand} | ${p.tag}</span><h2>${p.name}</h2><div class="detail-price">${money(p.price)}</div><p class="detail-description">${p.description}</p><div class="spec-grid">${[
+  productDetail.innerHTML = `<div class="detail-layout"><div><div class="detail-stage">${phoneMarkup(p, "detail-phone")}</div><p class="detail-controls">3D VIEW | Tap pause to inspect.</p><div style="text-align:center"><button class="filter-tab" id="pauseSpin">Pause rotation</button></div></div><div class="detail-copy"><span class="product-brand">${p.brand} | ${p.tag}</span><h2>${p.name}</h2><div class="detail-price">${money(christmasPrice(p.price))}${isChristmasMonth() ? `<small style="display:block;color:#c13b32;font-size:10px">Christmas offer: 15% off</small>` : ""}</div><p class="detail-description">${p.description}</p><div class="spec-grid">${[
     ["Display", p.screen],
     ["Resolution", p.resolution],
     ["Processor", p.processor],
@@ -136,7 +144,8 @@ function renderCart() {
     items.innerHTML = cart
       .map((item) => {
         const p = products.find((x) => x.id === item.id);
-        return `<div class="cart-row"><div class="cart-thumb">P</div><div><b>${p.name}</b><small>${item.qty} × ${money(p.price)}</small><button data-remove="${p.id}">Remove</button></div><strong style="font-size:10px">${money(p.price * item.qty)}</strong></div>`;
+        const unitPrice = christmasPrice(p.price);
+        return `<div class="cart-row"><div class="cart-thumb">P</div><div><b>${p.name}</b><small>${item.qty} × ${money(unitPrice)}</small><button data-remove="${p.id}">Remove</button></div><strong style="font-size:10px">${money(unitPrice * item.qty)}</strong></div>`;
       })
       .join("");
   items.querySelectorAll("[data-remove]").forEach((b) =>
@@ -349,16 +358,7 @@ document.getElementById("loginForm").addEventListener("submit", (e) => {
 document.getElementById("closeLogin").addEventListener("click", closeLogin);
 document.getElementById("accountButton").addEventListener("click", () => {
   if (currentUser) {
-    if (confirm("Log out of this account?")) {
-      logActivity(
-        "User logout",
-        `${currentUser.name} (${currentUser.email}) logged out`,
-      );
-      currentUser = null;
-      localStorage.removeItem("phonehub-current-user");
-      updateAccountUi();
-      toast("Logged out");
-    }
+    openCustomerDashboard();
   } else openLogin();
 });
 
@@ -493,12 +493,17 @@ async function loadSharedState() {
       users: Array.isArray(state.users) ? state.users : [],
       orders: Array.isArray(state.orders) ? state.orders : [],
       activities: Array.isArray(state.activities) ? state.activities : [],
+      notifications: Array.isArray(state.notifications) ? state.notifications : [],
     };
     localStorage.setItem("phonehub-users", JSON.stringify(sharedState.users));
     localStorage.setItem("phonehub-orders", JSON.stringify(sharedState.orders));
     localStorage.setItem(
       "phonehub-activities",
       JSON.stringify(sharedState.activities),
+    );
+    localStorage.setItem(
+      "phonehub-notifications",
+      JSON.stringify(sharedState.notifications),
     );
     renderAdmin();
     return true;
@@ -526,3 +531,92 @@ async function saveSharedAction(action, payload) {
 loadSharedState();
 setInterval(loadSharedState, 15000);
 openHiddenAdminAccess();
+
+const openCustomerDashboard = () => {
+  if (!currentUser) {
+    openLogin();
+    return;
+  }
+
+  const modal = document.getElementById("customerModal");
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+
+  const email = currentUser.email.toLowerCase();
+  const orders = getOrders().filter(
+    (order) => (order.customer?.email || "").toLowerCase() === email,
+  );
+  const active = orders.filter((order) =>
+    ["Confirmed", "Processing", "Out for delivery"].includes(order.status),
+  );
+  const targets = orders.length >= 5 ? 2 : orders.length >= 3 ? 1 : 0;
+
+  document.getElementById("customerWallet").textContent = money(
+    currentUser.walletBalance,
+  );
+  document.getElementById("customerOrderCount").textContent = orders.length;
+  document.getElementById("customerActiveCount").textContent = active.length;
+  document.getElementById("customerOfferCount").textContent = targets;
+
+  document.getElementById("customerOrdersBody").innerHTML = orders.length
+    ? orders
+        .slice()
+        .reverse()
+        .map((order) => {
+          const itemCount = (order.items || []).reduce(
+            (sum, item) => sum + item.qty,
+            0,
+          );
+          return `<tr><td><b>${order.reference}</b></td><td>${new Date(order.createdAt).toLocaleDateString("en-UG")}</td><td>${itemCount} phone(s)</td><td>${money(order.total)}</td><td>${order.status}</td><td>${new Date(order.deliveryDate).toLocaleDateString("en-UG")}</td></tr>`;
+        })
+        .join("")
+    : '<tr><td colspan="6">No orders yet. Explore the collection to place your first order.</td></tr>';
+
+  const offers = [];
+  if (isChristmasMonth())
+    offers.push("CHRISTMAS: 15% off every phone this month.");
+  offers.push("BULK: 10% off plus free delivery on 13 or more phones.");
+  if (orders.length >= 3)
+    offers.push(
+      "LOYALTY: You reached the 3-order hit target. Unlock the next offer at 5 orders.",
+    );
+  if (orders.length >= 5)
+    offers.push("HIT TARGET: 5-order customer offer unlocked.");
+
+  const notifications = active.length
+    ? active.map(
+        (order) =>
+          `Order ${order.reference}: ${order.status}. Expected delivery ${new Date(order.deliveryDate).toLocaleDateString("en-UG")}.`,
+      )
+    : ["No active orders right now."];
+
+  document.getElementById("customerNotifications").innerHTML =
+    `<p><b>Offers</b></p>${offers.map((offer) => `<div style="margin-bottom:8px">• ${offer}</div>`).join("")}<p><b>Order updates</b></p>${notifications.map((note) => `<div style="margin-bottom:8px">• ${note}</div>`).join("")}`;
+};
+
+const closeCustomerDashboard = () => {
+  const modal = document.getElementById("customerModal");
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+};
+
+document
+  .getElementById("closeCustomer")
+  .addEventListener("click", closeCustomerDashboard);
+document.getElementById("customerModal").addEventListener("click", (event) => {
+  if (event.target === document.getElementById("customerModal")) {
+    closeCustomerDashboard();
+  }
+});
+document.getElementById("logoutCustomer").addEventListener("click", () => {
+  if (currentUser)
+    logActivity(
+      "User logout",
+      `${currentUser.name} (${currentUser.email}) logged out`,
+    );
+  currentUser = null;
+  localStorage.removeItem("phonehub-current-user");
+  updateAccountUi();
+  closeCustomerDashboard();
+  toast("Logged out");
+});

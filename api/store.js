@@ -48,8 +48,16 @@ export default async function handler(request, response) {
       created_at timestamptz NOT NULL
     )`;
 
+    await sql`CREATE TABLE IF NOT EXISTS phonehub_notifications (
+      id bigserial PRIMARY KEY,
+      email text NOT NULL,
+      subject text NOT NULL,
+      message text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`;
+
     if (request.method === "GET") {
-      const [users, orders, activities] = await Promise.all([
+      const [users, orders, activities, notifications] = await Promise.all([
         sql`SELECT email, name, phone,
             wallet_balance::float AS "walletBalance",
             updated_at AS "updatedAt"
@@ -73,9 +81,15 @@ export default async function handler(request, response) {
             FROM phonehub_activities
             ORDER BY created_at DESC
             LIMIT 200`,
+        sql`SELECT email, subject, message, created_at AS "createdAt"
+            FROM phonehub_notifications
+            ORDER BY created_at DESC
+            LIMIT 500`,
       ]);
 
-      return response.status(200).json({ users, orders, activities });
+      return response
+        .status(200)
+        .json({ users, orders, activities, notifications });
     }
 
     if (request.method === "POST") {
@@ -126,6 +140,14 @@ export default async function handler(request, response) {
             SELECT id FROM phonehub_activities
             ORDER BY created_at DESC
             LIMIT 200
+          )`;
+      } else if (action === "notification") {
+        await sql`INSERT INTO phonehub_notifications (email, subject, message, created_at)
+          VALUES (
+            ${payload.email},
+            ${payload.subject},
+            ${payload.message},
+            ${payload.createdAt}
           )`;
       } else {
         return response.status(400).json({ error: "Unknown storage action" });
