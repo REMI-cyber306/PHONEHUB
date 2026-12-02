@@ -56,6 +56,13 @@ export default async function handler(request, response) {
       created_at timestamptz NOT NULL DEFAULT now()
     )`;
 
+    await sql`ALTER TABLE phonehub_orders
+      ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'Pending Approval',
+      ADD COLUMN IF NOT EXISTS approved_at timestamptz,
+      ADD COLUMN IF NOT EXISTS received_status text NOT NULL DEFAULT 'Not Received',
+      ADD COLUMN IF NOT EXISTS received_at timestamptz,
+      ADD COLUMN IF NOT EXISTS receipt_message text DEFAULT ''`;
+
     if (request.method === "GET") {
       const [users, orders, activities, notifications] = await Promise.all([
         sql`SELECT email, name, phone,
@@ -74,7 +81,12 @@ export default async function handler(request, response) {
             delivery_date AS "deliveryDate",
             status,
             payment,
-            payment_status AS "paymentStatus"
+            payment_status AS "paymentStatus",
+            approval_status AS "approvalStatus",
+            approved_at AS "approvedAt",
+            received_status AS "receivedStatus",
+            received_at AS "receivedAt",
+            receipt_message AS "receiptMessage"
             FROM phonehub_orders
             ORDER BY created_at DESC`,
         sql`SELECT action, details, created_at AS "createdAt"
@@ -112,7 +124,8 @@ export default async function handler(request, response) {
       } else if (action === "order") {
         await sql`INSERT INTO phonehub_orders
           (reference, customer, items, total, subtotal, discount,
-           bulk_offer, created_at, delivery_date, status, payment, payment_status)
+           bulk_offer, created_at, delivery_date, status, payment, payment_status,
+           approval_status, received_status)
           VALUES (
             ${payload.reference},
             ${JSON.stringify(payload.customer)}::jsonb,
@@ -125,7 +138,9 @@ export default async function handler(request, response) {
             ${payload.deliveryDate},
             ${payload.status},
             ${payload.payment},
-            ${payload.paymentStatus}
+            ${payload.paymentStatus},
+            ${payload.approvalStatus || "Pending Approval"},
+            ${payload.receivedStatus || "Not Received"}
           )
           ON CONFLICT (reference) DO NOTHING`;
       } else if (action === "activity") {
@@ -141,6 +156,12 @@ export default async function handler(request, response) {
             ORDER BY created_at DESC
             LIMIT 200
           )`;
+      } else if (action === "approve_order") {
+        await sql`UPDATE phonehub_orders SET approval_status = 'Approved', approved_at = now(), status = 'Processing' WHERE reference = ${payload.reference}`;
+      } else if (action === "reject_order") {
+        await sql`UPDATE phonehub_orders SET approval_status = 'Rejected', status = 'Cancelled' WHERE reference = ${payload.reference}`;
+      } else if (action === "confirm_received") {
+        await sql`UPDATE phonehub_orders SET received_status = 'Received by Customer', received_at = now(), receipt_message = ${payload.message || 'The customer confirmed successful delivery.'}, status = 'Completed' WHERE reference = ${payload.reference}`;
       } else if (action === "notification") {
         await sql`INSERT INTO phonehub_notifications (email, subject, message, created_at)
           VALUES (
@@ -149,6 +170,21 @@ export default async function handler(request, response) {
             ${payload.message},
             ${payload.createdAt}
           )`;
+
+        const resendKey = process.env.RESEND_API_KEY;
+        if (resendKey && payload.email) {
+          const resendResponse = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from: process.env.PHONEHUB_EMAIL_FROM || "PHONEHUB <onboarding@resend.dev>",
+              to: [payload.email],
+              subject: payload.subject,
+              html: `<p>${payload.message}</p>`,
+            }),
+          });
+          if (!resendResponse.ok) console.error("Resend notification failed:", await resendResponse.text());
+        }
       } else {
         return response.status(400).json({ error: "Unknown storage action" });
       }

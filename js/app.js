@@ -300,9 +300,9 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
       "VIP Upgrade: insured same-day delivery, WhatsApp/data transfer and trade-in support",
     createdAt: new Date().toISOString(),
     deliveryDate: deliveryDate.toISOString(),
-    status: "Confirmed",
-    payment: "Virtual Wallet",
-    paymentStatus: "Paid",
+    status: "Waiting for Admin Approval",
+    approvalStatus: "Pending Approval",
+    receivedStatus: "Not Received",
   };
   const orders = getOrders();
   orders.push(order);
@@ -314,7 +314,14 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
   e.target.reset();
   document.getElementById("orderSuccess").hidden = false;
   document.getElementById("orderSuccess").innerHTML =
-    `<b>Payment successful</b><br>Reference: ${order.reference}<br>Thank you, ${data.name}.<br><b>Expected delivery: ${deliveryDate.toLocaleDateString("en-UG", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</b><br>The customer notification has been saved for this account.`;
+    `<b>Order submitted</b><br>Reference: ${order.reference}<br>Thank you, ${data.name}.<br><b>Status: Waiting for Admin Approval</b><br>Your order will remain pending until an administrator reviews and approves it. The confirmation email address is ${order.customer.email}.`;
+
+  saveSharedAction("notification", {
+    email: order.customer.email,
+    subject: `PHONEHUB order ${order.reference} received`,
+    message: `Your order is waiting for admin approval. Reference: ${order.reference}. You can track approval and confirm receipt from your Customer Dashboard.`,
+    createdAt: new Date().toISOString(),
+  });
   renderAdmin();
 });
 
@@ -430,11 +437,24 @@ function renderAdmin() {
         .slice()
         .reverse()
         .map(
-          (o) =>
-            `<tr><td>${o.reference}</td><td>${o.customer.name}</td><td>${money(o.total)}</td><td>${o.status}</td><td>${o.paymentStatus}</td><td>${new Date(o.deliveryDate).toLocaleDateString("en-UG")}</td></tr>`,
+          (o) => {
+            const approval = o.approvalStatus || (o.status === "Confirmed" ? "Approved" : "Pending Approval");
+            const receipt = o.receivedStatus || "Not Received";
+            const actions = approval === "Pending Approval"
+              ? `<button class="account-button" data-approve-order="${o.reference}" type="button">Approve</button> <button class="account-button" data-reject-order="${o.reference}" type="button">Reject</button>`
+              : `<span>${approval}</span>`;
+            return `<tr><td>${o.reference}</td><td>${o.customer.name}<br><small>${o.customer.email}</small></td><td>${money(o.total)}</td><td>${o.status}<br><small>${approval}</small></td><td>${o.paymentStatus}</td><td>${new Date(o.deliveryDate).toLocaleDateString("en-UG")}</td><td>${receipt}${o.receiptMessage ? `<br><small>${o.receiptMessage}</small>` : ""}</td><td>${actions}</td></tr>`;
+          },
         )
         .join("")
-    : '<tr><td colspan="6">No orders yet.</td></tr>';
+    : '<tr><td colspan="8">No orders yet.</td></tr>';
+
+  document.querySelectorAll("[data-approve-order]").forEach((button) => {
+    button.addEventListener("click", () => approveOrder(button.dataset.approveOrder));
+  });
+  document.querySelectorAll("[data-reject-order]").forEach((button) => {
+    button.addEventListener("click", () => rejectOrder(button.dataset.rejectOrder));
+  });
 
   const activities = getActivities();
   document.getElementById("adminActivityBody").innerHTML = activities.length
@@ -578,10 +598,14 @@ const openCustomerDashboard = () => {
             (sum, item) => sum + item.qty,
             0,
           );
-          return `<tr><td><b>${order.reference}</b></td><td>${new Date(order.createdAt).toLocaleDateString("en-UG")}</td><td>${itemCount} phone(s)</td><td>${money(order.total)}</td><td>${order.status}</td><td>${new Date(order.deliveryDate).toLocaleDateString("en-UG")}</td></tr>`;
+          return `<tr><td><b>${order.reference}</b></td><td>${new Date(order.createdAt).toLocaleDateString("en-UG")}</td><td>${itemCount} phone(s)</td><td>${money(order.total)}</td><td>${order.approvalStatus || order.status}<br><small>${order.receivedStatus || "Not Received"}</small></td><td>${new Date(order.deliveryDate).toLocaleDateString("en-UG")}</td>${order.approvalStatus === "Approved" && order.receivedStatus !== "Received by Customer" ? `<td><button class="account-button" data-confirm-received="${order.reference}" type="button">Confirm received</button></td>` : `<td>${order.receivedStatus === "Received by Customer" ? "Confirmed" : "—"}</td>`}</tr>`;
         })
         .join("")
-    : '<tr><td colspan="6">No orders yet. Explore the collection to place your first order.</td></tr>';
+    : '<tr><td colspan="7">No orders yet. Explore the collection to place your first order.</td></tr>';
+
+  document.querySelectorAll("[data-confirm-received]").forEach((button) => {
+    button.addEventListener("click", () => confirmReceived(button.dataset.confirmReceived));
+  });
 
   const offers = [];
   offers.push(
@@ -631,3 +655,66 @@ document.getElementById("logoutCustomer").addEventListener("click", () => {
   closeCustomerDashboard();
   toast("Logged out");
 });
+
+async function approveOrder(reference) {
+  const order = getOrders().find((item) => item.reference === reference);
+  if (!order) return;
+  order.approvalStatus = "Approved";
+  order.approvedAt = new Date().toISOString();
+  order.status = "Processing";
+  localStorage.setItem("phonehub-orders", JSON.stringify(getOrders()));
+  await saveSharedAction("approve_order", { reference });
+  await saveSharedAction("notification", {
+    email: order.customer.email,
+    subject: `PHONEHUB order ${reference} approved`,
+    message: `Good news! Your PHONEHUB order ${reference} has been approved by the administrator and is now processing.`,
+    createdAt: new Date().toISOString(),
+  });
+  logActivity("Order approved", `${reference} approved for ${order.customer.email}`);
+  await loadSharedState();
+  toast("Order approved and customer notified");
+}
+
+async function rejectOrder(reference) {
+  const order = getOrders().find((item) => item.reference === reference);
+  if (!order) return;
+  order.approvalStatus = "Rejected";
+  order.status = "Cancelled";
+  localStorage.setItem("phonehub-orders", JSON.stringify(getOrders()));
+  await saveSharedAction("reject_order", { reference });
+  await saveSharedAction("notification", {
+    email: order.customer.email,
+    subject: `PHONEHUB order ${reference} update`,
+    message: `Your PHONEHUB order ${reference} was not approved. Please contact the VIP Concierge for assistance.`,
+    createdAt: new Date().toISOString(),
+  });
+  logActivity("Order rejected", `${reference} rejected for ${order.customer.email}`);
+  await loadSharedState();
+  toast("Order rejected and customer notified");
+}
+
+async function confirmReceived(reference) {
+  const order = getOrders().find((item) => item.reference === reference);
+  if (!order) return;
+  const message = "The customer confirmed that the phone was received successfully.";
+  order.receivedStatus = "Received by Customer";
+  order.receivedAt = new Date().toISOString();
+  order.receiptMessage = message;
+  order.status = "Completed";
+  localStorage.setItem("phonehub-orders", JSON.stringify(getOrders()));
+  await saveSharedAction("confirm_received", { reference, message });
+  await saveSharedAction("notification", {
+    email: order.customer.email,
+    subject: `PHONEHUB delivery confirmation for ${reference}`,
+    message: `Thank you. Your confirmation for order ${reference} has been sent to the PHONEHUB administrator.`,
+    createdAt: new Date().toISOString(),
+  });
+  logActivity("Customer confirmed receipt", `${reference} received successfully`);
+  await loadSharedState();
+  openCustomerDashboard();
+  toast("Delivery confirmation sent to the admin");
+}
+
+document.querySelectorAll("[data-confirm-received]").forEach((button) => {
+    button.addEventListener("click", () => confirmReceived(button.dataset.confirmReceived));
+  });
