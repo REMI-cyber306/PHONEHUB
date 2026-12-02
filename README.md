@@ -34,7 +34,7 @@ PHONEHUB/
 - Shopping cart with quantity and subtotal
 - Customer login with an UGX 10,000,000 virtual wallet
 - Virtual wallet payment at checkout
-- Two-day delivery confirmation
+- Same-day insured VIP delivery confirmation
 - Administrator login and order dashboard
 - Browser localStorage persistence
 - Orders and activity are shared across browsers through `/api/store.js` and Neon PostgreSQL.
@@ -55,38 +55,28 @@ PHONEHUB/
 
 ## Product description
 
-PHONEHUB is a Uganda-focused smartphone shopping platform that helps customers compare real brands and models, review specifications and finishes, add products to a cart and complete a demonstration virtual payment. The platform targets students, professionals and general consumers who want clear information and convenient two-day delivery estimates.
+PHONEHUB is Uganda’s premier online destination for verified flagship smartphones priced from UGX 1.5M and above. It solves the trust deficit and downtown shopping hassle with transparent serial and IMEI verification, insured same-day delivery, on-the-spot setup and trade-in support.
 
 ## Market strategy and competitive advantage
 
-PHONEHUB will market through WhatsApp groups, Instagram, TikTok, Google search advertising, campus ambassadors and partnerships with Ugandan technology creators.
+PHONEHUB will acquire executives through Google Search and LinkedIn while reaching affluent youth through TikTok and Instagram Reels with Ugandan lifestyle creators, supported by a direct WhatsApp VIP Concierge.
 
 ### Competitive advantage
 
-- Local UGX prices and a Uganda-focused delivery experience
-- Clear specifications, model finishes and a simple comparison flow
-- Two-day delivery expectations clearly stated before checkout
+- Pre-payment IMEI and serial verification
+- 1-year warranty protection and insured same-day delivery
+- Seamless trade-ins and on-the-spot setup
+- Annual trade-in credits and priority flagship pre-orders
 - A mobile-first, accessible storefront
-- Virtual wallet and administrator tools for a complete demonstration
-- Future loyalty features: referral discounts, promotions, verified reviews and after-sales support
+- UGX 10,000,000 virtual-wallet demonstration and administrator tools
 
-PHONEHUB's main advantage is not only low prices. It is the combination of transparent information, convenience, local relevance and trust-building customer support.
+PHONEHUB’s advantage is transparent verification, convenience, local relevance and trust-building service—not mass-market low prices.
 
 ## Jumia Uganda market reference
 
 The catalogue uses realistic smartphone photographs and UGX pricing as a local e-commerce market reference: https://www.jumia.ug/mobile-phones/
 
-PHONEHUB remains competitive by offering clear specifications, transparent UGX totals, fast two-day delivery estimates, a single comparison experience and bulk purchasing benefits.
-
-## Bulk buyer special offer
-
-A customer who adds 13 or more phones receives:
-
-- 10 percent discount on the order subtotal
-- Free virtual delivery
-- A special accessory bundle
-
-The offer is calculated automatically in the cart and checkout. Product stock, exact variants and final market prices should be verified with suppliers before a production launch.
+PHONEHUB remains competitive through verified flagship products, insured same-day delivery, simple checkout and high-value customer retention.
 
 ## Social links
 

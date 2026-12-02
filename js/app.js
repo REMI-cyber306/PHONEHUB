@@ -13,7 +13,9 @@ let sharedState = {
   users: JSON.parse(localStorage.getItem("phonehub-users") || "[]"),
   orders: JSON.parse(localStorage.getItem("phonehub-orders") || "[]"),
   activities: JSON.parse(localStorage.getItem("phonehub-activities") || "[]"),
-  notifications: JSON.parse(localStorage.getItem("phonehub-notifications") || "[]"),
+  notifications: JSON.parse(
+    localStorage.getItem("phonehub-notifications") || "[]",
+  ),
 };
 
 const money = (n) => "UGX " + Number(n).toLocaleString("en-US");
@@ -27,21 +29,18 @@ const getActivities = () =>
   sharedState.activities ||
   JSON.parse(localStorage.getItem("phonehub-activities") || "[]");
 
-const isChristmasMonth = () => new Date().getMonth() === 11;
-const christmasPrice = (price) =>
-  isChristmasMonth() ? Math.round(Number(price) * 0.85) : Number(price);
+const isChristmasMonth = () => false;
+const christmasPrice = (price) => Number(price);
 
 const getCartQuantity = () => cart.reduce((sum, item) => sum + item.qty, 0);
 const getCartSubtotal = () =>
   cart.reduce(
     (sum, item) =>
-      sum +
-      christmasPrice(products.find((p) => p.id === item.id).price) * item.qty,
+      sum + products.find((p) => p.id === item.id).price * item.qty,
     0,
   );
-const getBulkDiscount = () =>
-  getCartQuantity() >= 13 ? getCartSubtotal() * 0.1 : 0;
-const getCartTotal = () => getCartSubtotal() - getBulkDiscount();
+const getBulkDiscount = () => 0;
+const getCartTotal = () => getCartSubtotal();
 
 const phoneMarkup = (p, extra = "") =>
   p.image
@@ -58,9 +57,7 @@ function renderProducts() {
   grid.innerHTML = list
     .map((p) => {
       const price = christmasPrice(p.price);
-      const holidayLabel = isChristmasMonth()
-        ? `<small style="color:#c13b32">Christmas: 15% off</small>`
-        : "";
+      const holidayLabel = "";
       return `<article class="product-card" data-id="${p.id}" tabindex="0" aria-label="View ${p.name}">
     <div class="product-art"><span class="product-tag">${p.tag}</span>${phoneMarkup(p)}</div>
     <div class="product-info"><span class="product-brand">${p.brand}</span><h3>${p.name}</h3><p class="product-short">${p.finish} | ${p.ram} RAM | ${p.storage}</p><div class="product-bottom"><strong class="product-price">${money(price)}</strong><span class="view-product">View details</span></div>${holidayLabel}</div></article>`;
@@ -77,7 +74,7 @@ function renderProducts() {
 function openProduct(id) {
   const p = products.find((x) => x.id === id);
   if (!p) return;
-  productDetail.innerHTML = `<div class="detail-layout"><div><div class="detail-stage">${phoneMarkup(p, "detail-phone")}</div><p class="detail-controls">3D VIEW | Tap pause to inspect.</p><div style="text-align:center"><button class="filter-tab" id="pauseSpin">Pause rotation</button></div></div><div class="detail-copy"><span class="product-brand">${p.brand} | ${p.tag}</span><h2>${p.name}</h2><div class="detail-price">${money(christmasPrice(p.price))}${isChristmasMonth() ? `<small style="display:block;color:#c13b32;font-size:10px">Christmas offer: 15% off</small>` : ""}</div><p class="detail-description">${p.description}</p><div class="spec-grid">${[
+  productDetail.innerHTML = `<div class="detail-layout"><div><div class="detail-stage">${phoneMarkup(p, "detail-phone")}</div><p class="detail-controls">3D VIEW | Tap pause to inspect.</p><div style="text-align:center"><button class="filter-tab" id="pauseSpin">Pause rotation</button></div></div><div class="detail-copy"><span class="product-brand">${p.brand} | ${p.tag}</span><h2>${p.name}</h2><div class="detail-price">${money(p.price)}</div><p class="detail-description">${p.description}</p><div class="spec-grid">${[
     ["Display", p.screen],
     ["Resolution", p.resolution],
     ["Processor", p.processor],
@@ -160,11 +157,9 @@ function renderCart() {
   document.getElementById("cartSubtotal").textContent = money(subtotal);
   const bulkNotice = document.getElementById("cartBulkOffer");
   if (bulkNotice) {
-    bulkNotice.hidden = quantity < 13;
+    bulkNotice.hidden = false;
     bulkNotice.textContent =
-      quantity >= 13
-        ? `Bulk offer: 10% discount saved ${money(discount)}. Free delivery and accessory bundle included.`
-        : "Order 13 or more phones to receive 10% off, free delivery and an accessory bundle.";
+      "VIP Upgrade Offer: Free same-day insured delivery, on-the-spot WhatsApp & data transfer, and trade-in support.";
   }
   document.getElementById("cartTotal").textContent = money(subtotal - discount);
 }
@@ -266,11 +261,9 @@ function renderCheckout() {
   document.getElementById("checkoutTotal").textContent = money(total);
   const bulkOffer = document.getElementById("checkoutBulkOffer");
   if (bulkOffer) {
-    bulkOffer.hidden = discount === 0;
+    bulkOffer.hidden = false;
     bulkOffer.textContent =
-      discount > 0
-        ? `Bulk offer applied: 10% discount, ${money(discount)} saved. Free delivery and an accessory bundle are included.`
-        : "";
+      "VIP Upgrade: Free same-day insured delivery, on-the-spot WhatsApp & data transfer, and trade-in support.";
   }
   document.getElementById("checkoutName").value = currentUser.name || "";
   document.getElementById("checkoutPhone").value = currentUser.phone || "";
@@ -287,7 +280,7 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
     return;
   }
   const deliveryDate = new Date();
-  deliveryDate.setDate(deliveryDate.getDate() + 2);
+  deliveryDate.setHours(deliveryDate.getHours() + 6);
   currentUser.walletBalance -= total;
   ensureWallet(currentUser);
   updateAccountUi();
@@ -303,7 +296,8 @@ document.getElementById("checkoutForm").addEventListener("submit", (e) => {
     total,
     subtotal,
     discount,
-    bulkOffer: discount > 0 ? "10% bulk discount and accessory bundle" : null,
+    bulkOffer:
+      "VIP Upgrade: insured same-day delivery, WhatsApp/data transfer and trade-in support",
     createdAt: new Date().toISOString(),
     deliveryDate: deliveryDate.toISOString(),
     status: "Confirmed",
@@ -493,7 +487,9 @@ async function loadSharedState() {
       users: Array.isArray(state.users) ? state.users : [],
       orders: Array.isArray(state.orders) ? state.orders : [],
       activities: Array.isArray(state.activities) ? state.activities : [],
-      notifications: Array.isArray(state.notifications) ? state.notifications : [],
+      notifications: Array.isArray(state.notifications)
+        ? state.notifications
+        : [],
     };
     localStorage.setItem("phonehub-users", JSON.stringify(sharedState.users));
     localStorage.setItem("phonehub-orders", JSON.stringify(sharedState.orders));
@@ -526,6 +522,21 @@ async function saveSharedAction(action, payload) {
   } catch (_error) {
     return false;
   }
+}
+
+renderProducts();
+renderCart();
+updateAccountUi();
+
+const menuToggle = document.getElementById("menuToggle");
+const mainNav = document.querySelector(".main-nav");
+if (menuToggle && mainNav) {
+  menuToggle.addEventListener("click", () => {
+    mainNav.classList.toggle("open");
+  });
+  mainNav.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => mainNav.classList.remove("open"));
+  });
 }
 
 loadSharedState();
@@ -573,9 +584,9 @@ const openCustomerDashboard = () => {
     : '<tr><td colspan="6">No orders yet. Explore the collection to place your first order.</td></tr>';
 
   const offers = [];
-  if (isChristmasMonth())
-    offers.push("CHRISTMAS: 15% off every phone this month.");
-  offers.push("BULK: 10% off plus free delivery on 13 or more phones.");
+  offers.push(
+    "VIP UPGRADE: Free same-day insured delivery and on-the-spot setup on every order.",
+  );
   if (orders.length >= 3)
     offers.push(
       "LOYALTY: You reached the 3-order hit target. Unlock the next offer at 5 orders.",
