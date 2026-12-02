@@ -161,7 +161,7 @@ export default async function handler(request, response) {
       } else if (action === "reject_order") {
         await sql`UPDATE phonehub_orders SET approval_status = 'Rejected', status = 'Cancelled' WHERE reference = ${payload.reference}`;
       } else if (action === "confirm_received") {
-        await sql`UPDATE phonehub_orders SET received_status = 'Received by Customer', received_at = now(), receipt_message = ${payload.message || 'The customer confirmed successful delivery.'}, status = 'Completed' WHERE reference = ${payload.reference}`;
+        await sql`UPDATE phonehub_orders SET received_status = 'Received by Customer', received_at = now(), receipt_message = ${payload.message || "The customer confirmed successful delivery."}, status = 'Completed' WHERE reference = ${payload.reference}`;
       } else if (action === "notification") {
         await sql`INSERT INTO phonehub_notifications (email, subject, message, created_at)
           VALUES (
@@ -175,15 +175,24 @@ export default async function handler(request, response) {
         if (resendKey && payload.email) {
           const resendResponse = await fetch("https://api.resend.com/emails", {
             method: "POST",
-            headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+            headers: {
+              Authorization: `Bearer ${resendKey}`,
+              "Content-Type": "application/json",
+            },
             body: JSON.stringify({
-              from: process.env.PHONEHUB_EMAIL_FROM || "PHONEHUB <onboarding@resend.dev>",
+              from:
+                process.env.PHONEHUB_EMAIL_FROM ||
+                "PHONEHUB <onboarding@resend.dev>",
               to: [payload.email],
               subject: payload.subject,
               html: `<p>${payload.message}</p>`,
             }),
           });
-          if (!resendResponse.ok) console.error("Resend notification failed:", await resendResponse.text());
+          if (!resendResponse.ok)
+            console.error(
+              "Resend notification failed:",
+              await resendResponse.text(),
+            );
         }
       } else {
         return response.status(400).json({ error: "Unknown storage action" });
